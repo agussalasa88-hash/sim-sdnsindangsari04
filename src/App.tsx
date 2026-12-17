@@ -174,4 +174,4 @@
           parts.push(`${collectedData.ptk.length} GTK`);
         }
         if (errors.length > 0) parts.push(`${errors.length} peringatan`);
-        const summary = parts.join('
+        const summary = parts.join(' · ') || 'Selesai';
