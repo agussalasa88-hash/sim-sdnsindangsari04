@@ -23,7 +23,6 @@ import {
   createDefaultState,
   DEFAULT_DAPODIK_URL,
   DEVELOPER_WA_URL,
-  SCHOOL_LOGO_URL,
 } from './data/initialData';
 import {
   ActiveTab,
@@ -56,6 +55,7 @@ import { BackupRestoreModal, DapodikUploadModal } from './components/Modals';
 const STORAGE_KEY = 'sdn_sindangsari_04_integrated_v4';
 const SNAPSHOT_STORAGE_KEY = 'sdn_sindangsari_04_auto_snapshots_v4';
 const AUTOSYNC_CONFIG_KEY = 'sdn_sindangsari_04_autosync_v1';
+const CUSTOM_LOGO_URL = '/sim-sdnsindangsari04/logo-sekolah.png';
 
 interface ToastMessage {
   id: number;
@@ -161,6 +161,7 @@ export default function App() {
   const [dapodikUploadOpen, setDapodikUploadOpen] = useState(false);
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [logoFailed, setLogoFailed] = useState(false);
 
   const [dapodikStatus, setDapodikStatus] = useState<DapodikServerStatus | null>(() => ({
     configured: false,
@@ -743,13 +744,23 @@ export default function App() {
           <div className="flex flex-col min-h-0 flex-1">
             <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-lg bg-white p-1 shrink-0 flex items-center justify-center">
-                  <img
-                    src={SCHOOL_LOGO_URL}
-                    alt="Logo Tut Wuri Handayani"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain"
-                  />
+                <div className="w-10 h-10 rounded-lg bg-white p-1 shrink-0 flex items-center justify-center overflow-hidden">
+                  {!logoFailed ? (
+                    <img
+                      src={CUSTOM_LOGO_URL}
+                      alt="Logo Sekolah"
+                      onError={() => setLogoFailed(true)}
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <svg viewBox="0 0 36 36" className="w-8 h-8" aria-label="Logo Sekolah">
+                      <circle cx="18" cy="18" r="16" fill="#0B1F3A" />
+                      <polygon
+                        points="18,7 21,15 29,15 22.5,20 25,28 18,23 11,28 13.5,20 7,15 15,15"
+                        fill="#FACC15"
+                      />
+                    </svg>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <div className="font-bold text-sm text-white truncate">
