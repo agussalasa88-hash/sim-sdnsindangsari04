@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
 import { Printer, X } from 'lucide-react';
 import { AppState, RombelAggregationResult } from '../types/school';
-import { formatAngkaIndo } from '../utils/schoolLogic';
 
 const PRINT_LOGO_URL = '/sim-sdnsindangsari04/logo-sekolah.png';
+
+function formatAngka(val: number | string | null | undefined): string {
+  const num = typeof val === 'number' ? val : Number(val);
+  if (!Number.isFinite(num)) return '0';
+  return new Intl.NumberFormat('id-ID').format(num);
+}
 
 interface PrintProps {
   state: AppState;
@@ -151,7 +156,7 @@ export const PrintableReportContent: React.FC<PrintProps> = ({ state, aggregatio
                 Luas Tanah / Penyelenggaraan
               </td>
               <td className="border border-slate-300 px-3 py-1.5">
-                {formatAngkaIndo(identitas.luasTanah)} m² / {identitas.waktuPenyelenggaraan}
+                {formatAngka(identitas.luasTanah)} m² / {identitas.waktuPenyelenggaraan}
               </td>
             </tr>
           </tbody>
@@ -178,32 +183,32 @@ export const PrintableReportContent: React.FC<PrintProps> = ({ state, aggregatio
               <tr key={r.rombel}>
                 <td className="border border-slate-300 px-2 py-1 font-medium">{r.rombel}</td>
                 <td className="border border-slate-300 px-2 py-1 text-right font-mono">
-                  {formatAngkaIndo(r.awalTotal)}
+                  {formatAngka(r.awalTotal)}
                 </td>
                 <td className="border border-slate-300 px-2 py-1 text-right font-mono">
-                  {formatAngkaIndo(r.masukTotal)}
+                  {formatAngka(r.masukTotal)}
                 </td>
                 <td className="border border-slate-300 px-2 py-1 text-right font-mono">
-                  {formatAngkaIndo(r.keluarTotal)}
+                  {formatAngka(r.keluarTotal)}
                 </td>
                 <td className="border border-slate-300 px-2 py-1 text-right font-mono font-bold">
-                  {formatAngkaIndo(r.akhirTotal)}
+                  {formatAngka(r.akhirTotal)}
                 </td>
               </tr>
             ))}
             <tr className="bg-slate-100 font-bold">
               <td className="border border-slate-300 px-2 py-1.5">TOTAL KESELURUHAN</td>
               <td className="border border-slate-300 px-2 py-1.5 text-right font-mono">
-                {formatAngkaIndo(aggregation.grand.awalTotal)}
+                {formatAngka(aggregation.grand.awalTotal)}
               </td>
               <td className="border border-slate-300 px-2 py-1.5 text-right font-mono">
-                {formatAngkaIndo(aggregation.grand.masukTotal)}
+                {formatAngka(aggregation.grand.masukTotal)}
               </td>
               <td className="border border-slate-300 px-2 py-1.5 text-right font-mono">
-                {formatAngkaIndo(aggregation.grand.keluarTotal)}
+                {formatAngka(aggregation.grand.keluarTotal)}
               </td>
               <td className="border border-slate-300 px-2 py-1.5 text-right font-mono">
-                {formatAngkaIndo(aggregation.grand.akhirTotal)}
+                {formatAngka(aggregation.grand.akhirTotal)}
               </td>
             </tr>
           </tbody>
@@ -253,8 +258,8 @@ export const PrintableReportContent: React.FC<PrintProps> = ({ state, aggregatio
           IV. REKAPITULASI PTK &amp; SARANA PRASARANA
         </h3>
         <p className="text-xs text-slate-700">
-          Jumlah PTK Terdaftar: <strong>{formatAngkaIndo(ptk.length)} orang</strong> · Jumlah
-          Sarana/Prasarana: <strong>{formatAngkaIndo(totalPrasarana)} unit</strong>.
+          Jumlah PTK Terdaftar: <strong>{formatAngka(ptk.length)} orang</strong> · Jumlah
+          Sarana/Prasarana: <strong>{formatAngka(totalPrasarana)} unit</strong>.
         </p>
       </div>
 
@@ -262,7 +267,8 @@ export const PrintableReportContent: React.FC<PrintProps> = ({ state, aggregatio
       <div className="mt-8 flex justify-end text-xs">
         <div className="text-center w-60">
           <p>
-            {identitas.kecamatan}, {new Date().toLocaleDateString('id-ID', {
+            {identitas.kecamatan},{' '}
+            {new Date().toLocaleDateString('id-ID', {
               day: '2-digit',
               month: 'long',
               year: 'numeric',
