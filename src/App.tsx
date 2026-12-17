@@ -162,7 +162,6 @@ export default function App() {
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Dapodik WebService States
   const [dapodikStatus, setDapodikStatus] = useState<DapodikServerStatus | null>(() => ({
     configured: false,
     source: 'none',
@@ -193,7 +192,7 @@ export default function App() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
     } catch {
-      // ignore quota errors
+      // ignore
     }
   }, [appState]);
 
@@ -452,7 +451,6 @@ export default function App() {
     ]
   );
 
-  // Sync-on-load when key/config already active
   useEffect(() => {
     if (
       dapodikStatus?.configured &&
@@ -464,7 +462,6 @@ export default function App() {
     }
   }, [dapodikStatus?.configured, autoSyncConfig.syncOnLoad, handleTriggerDapodikSync]);
 
-  // Periodic Auto-Sync interval
   useEffect(() => {
     if (!autoSyncConfig.enabled || !dapodikStatus?.configured) {
       setNextSyncLabel(null);
@@ -490,7 +487,6 @@ export default function App() {
     handleTriggerDapodikSync,
   ]);
 
-  // Periodic Auto-Backup interval
   useEffect(() => {
     const cfg = appState.autoBackupConfig;
     if (!cfg.enabled || cfg.trigger === 'on_change') return;
@@ -901,4 +897,166 @@ export default function App() {
                   try {
                     await exportToExcel(appState);
                     showToast('File Excel 4-Sheet berhasil diunduh.', 'success');
-                  } catch
+                  } catch {
+                    showToast('Gagal membuat file Excel.', 'error');
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Excel</span>
+              </button>
+            </div>
+          </header>
+
+          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            <div className="bg-white rounded-xl px-4 py-2.5 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center gap-2">
+                <span>
+                  Sumber Data: <strong className="text-slate-900">{appState.meta.sourceText}</strong>
+                </span>
+                <span aria-hidden="true" className="text-slate-300">
+                  ·
+                </span>
+                <span>
+                  Diperbarui: <strong className="text-slate-800">{appState.meta.lastUpdated}</strong>
+                </span>
+                {appState.meta.lastDapodikSync && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300">
+                      ·
+                    </span>
+                    <span className="text-emerald-700 font-medium">
+                      Sync Dapodik: {appState.meta.lastDapodikSync}
+                    </span>
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('tarik-data')}
+                  className="text-sky-700 hover:text-sky-900 font-semibold underline cursor-pointer"
+                >
+                  Pengaturan Tarik Data
+                </button>
+                <span aria-hidden="true" className="text-slate-300">
+                  ·
+                </span>
+                <button
+                  type="button"
+                  onClick={handleDirectPrint}
+                  className="text-slate-700 hover:text-slate-950 font-semibold underline cursor-pointer"
+                >
+                  Cetak Langsung (PDF)
+                </button>
+              </div>
+            </div>
+
+            {activeTab === 'dashboard' && (
+              <DashboardTab state={appState} aggregation={aggregation} />
+            )}
+
+            {activeTab === 'rekap' && (
+              <RekapRombelTab state={appState} aggregation={aggregation} />
+            )}
+
+            {activeTab === 'mutasi' && (
+              <MutasiTab
+                state={appState}
+                aggregation={aggregation}
+                onAddMutasiMasuk={handleAddMutasiMasuk}
+                onDeleteMutasiMasuk={handleDeleteMutasiMasuk}
+                onAddMutasiKeluar={handleAddMutasiKeluar}
+                onDeleteMutasiKeluar={handleDeleteMutasiKeluar}
+              />
+            )}
+
+            {activeTab === 'master' && (
+              <MasterSiswaTab state={appState} aggregation={aggregation} />
+            )}
+
+            {activeTab === 'ptk' && <PtkTab state={appState} />}
+
+            {activeTab === 'identitas' && <IdentitasSanitasiTab state={appState} />}
+
+            {activeTab === 'sarpras' && <SarprasTab state={appState} />}
+
+            {activeTab === 'tarik-data' && (
+              <TarikDataTab
+                serverStatus={dapodikStatus}
+                autoSyncConfig={autoSyncConfig}
+                onUpdateAutoSyncConfig={(patch) =>
+                  setAutoSyncConfig((prev) => ({ ...prev, ...patch }))
+                }
+                onSaveServerConfig={handleSaveServerConfig}
+                onTriggerSync={(scope, overrideKey) =>
+                  handleTriggerDapodikSync(scope, overrideKey, false)
+                }
+                isSyncing={isSyncing}
+                activeSyncScope={activeSyncScope}
+                syncLogs={syncLogs}
+                lastError={lastSyncError}
+                nextSyncLabel={nextSyncLabel}
+              />
+            )}
+
+            {activeTab === 'erapor' && <ERaporTab state={appState} />}
+          </main>
+        </div>
+      </div>
+
+      <div className="print-only">
+        <PrintableReportContent state={appState} aggregation={aggregation} />
+      </div>
+
+      <PrintPreviewModal
+        open={printPreviewOpen}
+        onClose={() => setPrintPreviewOpen(false)}
+        state={appState}
+        aggregation={aggregation}
+        onDirectPrint={handleDirectPrint}
+      />
+
+      <DapodikUploadModal
+        open={dapodikUploadOpen}
+        onClose={() => setDapodikUploadOpen(false)}
+        onApplyUpload={handleApplyUpload}
+      />
+
+      <BackupRestoreModal
+        open={backupModalOpen}
+        onClose={() => setBackupModalOpen(false)}
+        state={appState}
+        snapshots={snapshots}
+        onDownloadJson={handleDownloadBackupJson}
+        onRestoreJson={handleRestoreJson}
+        onRestoreSnapshot={handleRestoreSnapshot}
+        onFactoryReset={handleFactoryReset}
+        onUpdateAutoBackupConfig={(cfg) =>
+          setAppState((prev) => ({
+            ...prev,
+            autoBackupConfig: { ...prev.autoBackupConfig, ...cfg },
+          }))
+        }
+      />
+
+      <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none no-print">
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            className={`px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium border pointer-events-auto ${
+              t.type === 'success'
+                ? 'bg-emerald-900 text-emerald-50 border-emerald-700'
+                : t.type === 'error'
+                  ? 'bg-rose-900 text-rose-50 border-rose-700'
+                  : 'bg-slate-900 text-slate-100 border-slate-700'
+            }`}
+          >
+            {t.text}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
