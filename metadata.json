@@ -1,0 +1,8 @@
+{
+  "name": "Sistem Informasi SDN Sindangsari 04",
+  "description": "Sistem Informasi Profil, Mutasi Siswa, Rekap Rombel, Tarik Data Dapodik Otomatis & Portal e-Rapor SD Negeri Sindangsari 04 (NPSN: 20218166).",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
