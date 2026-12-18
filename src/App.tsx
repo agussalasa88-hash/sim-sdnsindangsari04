@@ -55,6 +55,8 @@ import { BackupRestoreModal, DapodikUploadModal } from './components/Modals';
 const STORAGE_KEY = 'sdn_sindangsari_04_integrated_v4';
 const SNAPSHOT_STORAGE_KEY = 'sdn_sindangsari_04_auto_snapshots_v4';
 const AUTOSYNC_CONFIG_KEY = 'sdn_sindangsari_04_autosync_v1';
+const LAST_AUTO_DOWNLOAD_KEY = 'sdn_sindangsari_04_last_auto_json_dl_v1';
+const AUTO_DOWNLOAD_COOLDOWN_MS = 60_000;
 const CUSTOM_LOGO_URL = '/sim-sdnsindangsari04/logo-sekolah.png';
 
 interface ToastMessage {
@@ -214,12 +216,12 @@ export default function App() {
   }, [autoSyncConfig]);
 
   const triggerAutoBackupOnEvent = useCallback(
-    (reason: string, targetState: AppState) => {
+    (reason: string, targetState: AppState, forceDownload = false) => {
       const cfg = targetState.autoBackupConfig;
       if (!cfg?.enabled) return;
 
       const nowStr = formatTimestampIndo();
-      if (cfg.mode === 'snapshot' || cfg.mode === 'both') {
+      if (cfg.mode === 'snapshot' || cfg.mode === 'both' || !cfg.mode) {
         const snap: AutoBackupSnapshot = {
           id: `SNAP-${Date.now()}`,
           timestamp: nowStr,
@@ -232,6 +234,23 @@ export default function App() {
       }
 
       if (cfg.mode === 'download' || cfg.mode === 'both') {
+        let canDownload = forceDownload;
+        if (!canDownload) {
+          try {
+            const last = Number(localStorage.getItem(LAST_AUTO_DOWNLOAD_KEY) || '0');
+            canDownload = Date.now() - last >= AUTO_DOWNLOAD_COOLDOWN_MS;
+          } catch {
+            canDownload = true;
+          }
+        }
+        if (!canDownload) return;
+
+        try {
+          localStorage.setItem(LAST_AUTO_DOWNLOAD_KEY, String(Date.now()));
+        } catch {
+          // ignore
+        }
+
         const backupWrapper = {
           app: `Sistem Informasi — ${targetState.identitas.namaSekolah}`,
           npsn: targetState.identitas.npsn,
@@ -245,8 +264,10 @@ export default function App() {
         const a = document.createElement('a');
         a.href = url;
         a.download = `AutoBackup_SDN_Sindangsari_04_${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
         a.click();
-        URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
     },
     []
@@ -558,7 +579,7 @@ export default function App() {
         ...prev,
         meta: { ...prev.meta, lastUpdated: formatTimestampIndo() },
       };
-      triggerAutoBackupOnEvent('Simpan Manual', next);
+      triggerAutoBackupOnEvent('Simpan Manual', next, true);
       return next;
     });
     showToast('Seluruh perubahan data berhasil disimpan.', 'success');
@@ -604,8 +625,10 @@ export default function App() {
     const a = document.createElement('a');
     a.href = url;
     a.download = `Backup_SDN_Sindangsari_04_${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast('Backup database lengkap (.json) berhasil diunduh.', 'success');
   };
 
@@ -905,14 +928,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={async () => {
-                  try {
-                    await exportToExcel(appState);
-                    showToast('File Excel 4-Sheet berhasil diunduh.', 'success');
-                  } catch {
-                    showToast('Gagal membuat file Excel.', 'error');
-                  }
+                  await exportToExcel(appState, aggregation);
+                  showToast('Laporan Excel berhasil diunduh.', 'success');
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Excel</span>
@@ -920,104 +939,70 @@ export default function App() {
             </div>
           </header>
 
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-            <div className="bg-white rounded-xl px-4 py-2.5 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
-              <div className="flex flex-wrap items-center gap-2">
-                <span>
-                  Sumber Data: <strong className="text-slate-900">{appState.meta.sourceText}</strong>
-                </span>
-                <span aria-hidden="true" className="text-slate-300">
-                  ·
-                </span>
-                <span>
-                  Diperbarui: <strong className="text-slate-800">{appState.meta.lastUpdated}</strong>
-                </span>
-                {appState.meta.lastDapodikSync && (
-                  <>
-                    <span aria-hidden="true" className="text-slate-300">
-                      ·
-                    </span>
-                    <span className="text-emerald-700 font-medium">
-                      Sync Dapodik: {appState.meta.lastDapodikSync}
-                    </span>
-                  </>
-                )}
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('tarik-data')}
-                  className="text-sky-700 hover:text-sky-900 font-semibold underline cursor-pointer"
-                >
-                  Pengaturan Tarik Data
-                </button>
-                <span aria-hidden="true" className="text-slate-300">
-                  ·
-                </span>
-                <button
-                  type="button"
-                  onClick={handleDirectPrint}
-                  className="text-slate-700 hover:text-slate-950 font-semibold underline cursor-pointer"
-                >
-                  Cetak Langsung (PDF)
-                </button>
-              </div>
-            </div>
-
+          <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
             {activeTab === 'dashboard' && (
-              <DashboardTab state={appState} aggregation={aggregation} />
+              <DashboardTab
+                state={appState}
+                aggregation={aggregation}
+                onOpenPrint={() => setPrintPreviewOpen(true)}
+                onOpenUpload={() => setDapodikUploadOpen(true)}
+                onNavigate={(tab) => setActiveTab(tab)}
+              />
             )}
-
             {activeTab === 'rekap' && (
               <RekapRombelTab state={appState} aggregation={aggregation} />
             )}
-
             {activeTab === 'mutasi' && (
               <MutasiTab
                 state={appState}
                 aggregation={aggregation}
-                onAddMutasiMasuk={handleAddMutasiMasuk}
-                onDeleteMutasiMasuk={handleDeleteMutasiMasuk}
-                onAddMutasiKeluar={handleAddMutasiKeluar}
-                onDeleteMutasiKeluar={handleDeleteMutasiKeluar}
+                onAddMasuk={handleAddMutasiMasuk}
+                onDeleteMasuk={handleDeleteMutasiMasuk}
+                onAddKeluar={handleAddMutasiKeluar}
+                onDeleteKeluar={handleDeleteMutasiKeluar}
               />
             )}
-
             {activeTab === 'master' && (
               <MasterSiswaTab state={appState} aggregation={aggregation} />
             )}
-
             {activeTab === 'ptk' && <PtkTab state={appState} />}
-
-            {activeTab === 'identitas' && <IdentitasSanitasiTab state={appState} />}
-
-            {activeTab === 'sarpras' && <SarprasTab state={appState} />}
-
-            {activeTab === 'tarik-data' && (
-              <TarikDataTab
-                serverStatus={dapodikStatus}
-                autoSyncConfig={autoSyncConfig}
-                onUpdateAutoSyncConfig={(patch) =>
-                  setAutoSyncConfig((prev) => ({ ...prev, ...patch }))
+            {activeTab === 'identitas' && (
+              <IdentitasSanitasiTab
+                state={appState}
+                onUpdateIdentitas={(patch) =>
+                  setAppState((prev) => ({
+                    ...prev,
+                    identitas: { ...prev.identitas, ...patch },
+                    meta: { ...prev.meta, lastUpdated: formatTimestampIndo() },
+                  }))
                 }
-                onSaveServerConfig={handleSaveServerConfig}
-                onTriggerSync={(scope, overrideKey) =>
-                  handleTriggerDapodikSync(scope, overrideKey, false)
-                }
-                isSyncing={isSyncing}
-                activeSyncScope={activeSyncScope}
-                syncLogs={syncLogs}
-                lastError={lastSyncError}
-                nextSyncLabel={nextSyncLabel}
               />
             )}
-
+            {activeTab === 'sarpras' && <SarprasTab state={appState} />}
+            {activeTab === 'tarik-data' && (
+              <TarikDataTab
+                state={appState}
+                status={dapodikStatus}
+                isSyncing={isSyncing}
+                activeScope={activeSyncScope}
+                logs={syncLogs}
+                lastError={lastSyncError}
+                nextSyncLabel={nextSyncLabel}
+                autoSyncConfig={autoSyncConfig}
+                onChangeAutoSync={(patch) =>
+                  setAutoSyncConfig((prev) => ({ ...prev, ...patch }))
+                }
+                onSaveConfig={handleSaveServerConfig}
+                onSync={(scope) => handleTriggerDapodikSync(scope)}
+              />
+            )}
             {activeTab === 'erapor' && <ERaporTab state={appState} />}
           </main>
         </div>
       </div>
 
-      <div className="print-only">
+      {/* Area cetak khusus */}
+      <div className="hidden print:block">
         <PrintableReportContent state={appState} aggregation={aggregation} />
       </div>
 
@@ -1032,7 +1017,7 @@ export default function App() {
       <DapodikUploadModal
         open={dapodikUploadOpen}
         onClose={() => setDapodikUploadOpen(false)}
-        onApplyUpload={handleApplyUpload}
+        onApply={handleApplyUpload}
       />
 
       <BackupRestoreModal
@@ -1044,24 +1029,25 @@ export default function App() {
         onRestoreJson={handleRestoreJson}
         onRestoreSnapshot={handleRestoreSnapshot}
         onFactoryReset={handleFactoryReset}
-        onUpdateAutoBackupConfig={(cfg) =>
+        onUpdateAutoBackupConfig={(patch) =>
           setAppState((prev) => ({
             ...prev,
-            autoBackupConfig: { ...prev.autoBackupConfig, ...cfg },
+            autoBackupConfig: { ...prev.autoBackupConfig, ...patch },
           }))
         }
       />
 
-      <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none no-print">
+      {/* Toast notifikasi */}
+      <div className="fixed bottom-4 right-4 z-[60] space-y-2 no-print">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium border pointer-events-auto ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg border ${
               t.type === 'success'
                 ? 'bg-emerald-900 text-emerald-50 border-emerald-700'
                 : t.type === 'error'
-                  ? 'bg-rose-900 text-rose-50 border-rose-700'
-                  : 'bg-slate-900 text-slate-100 border-slate-700'
+                ? 'bg-rose-900 text-rose-50 border-rose-700'
+                : 'bg-slate-900 text-slate-50 border-slate-700'
             }`}
           >
             {t.text}
