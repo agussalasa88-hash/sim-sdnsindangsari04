@@ -13,7 +13,6 @@ import {
   MutasiMasukRecord,
   RombelAggregationResult,
 } from '../types/school';
-import { ROMBEL_LIST } from '../data/initialData';
 
 interface MutasiTabProps {
   state: AppState;
@@ -28,6 +27,15 @@ interface MutasiTabProps {
   onAddMutasiKeluar?: (entry: MutasiKeluarRecord) => void;
   onDeleteMutasiKeluar?: (id: string) => void;
 }
+
+const DEFAULT_ROMBEL_LIST = [
+  'Kelas 1',
+  'Kelas 2',
+  'Kelas 3',
+  'Kelas 4',
+  'Kelas 5',
+  'Kelas 6',
+];
 
 function todayIso(): string {
   return new Date().toISOString().split('T')[0];
@@ -52,12 +60,19 @@ export function MutasiTab({
   const [mode, setMode] = useState<'masuk' | 'keluar'>('keluar');
   const [formError, setFormError] = useState<string | null>(null);
 
+  const rombelOptions = useMemo(() => {
+    const fromState = Array.from(
+      new Set(state.masterStudents.map((s) => s.rombel).filter(Boolean))
+    );
+    return fromState.length > 0 ? fromState : DEFAULT_ROMBEL_LIST;
+  }, [state.masterStudents]);
+
   // State form Mutasi Masuk
   const [masukNama, setMasukNama] = useState('');
   const [masukJk, setMasukJk] = useState<'L' | 'P'>('L');
   const [masukNisn, setMasukNisn] = useState('');
   const [masukNik, setMasukNik] = useState('');
-  const [masukRombel, setMasukRombel] = useState<string>(ROMBEL_LIST[0] || 'Kelas 1');
+  const [masukRombel, setMasukRombel] = useState<string>('Kelas 1');
   const [masukTanggal, setMasukTanggal] = useState<string>(todayIso());
   const [masukNoSurat, setMasukNoSurat] = useState('');
   const [masukAsal, setMasukAsal] = useState('');
@@ -307,7 +322,7 @@ export function MutasiTab({
                     onChange={(e) => setMasukRombel(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
                   >
-                    {ROMBEL_LIST.map((r) => (
+                    {rombelOptions.map((r) => (
                       <option key={r} value={r}>
                         {r}
                       </option>
