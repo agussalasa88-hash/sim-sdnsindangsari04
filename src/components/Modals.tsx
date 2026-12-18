@@ -25,15 +25,17 @@ import {
 interface DapodikUploadModalProps {
   open: boolean;
   onClose: () => void;
-  state: AppState;
-  onApplyUpload: (parsed: ParsedDapodikUpload, keepMutasi: boolean) => void;
-  onNotify: (msg: string, type: 'success' | 'error' | 'info') => void;
+  state?: AppState;
+  onApply?: (parsed: ParsedDapodikUpload, keepMutasi: boolean) => void;
+  onApplyUpload?: (parsed: ParsedDapodikUpload, keepMutasi: boolean) => void;
+  onNotify?: (msg: string, type: 'success' | 'error' | 'info') => void;
 }
 
 export function DapodikUploadModal({
   open,
   onClose,
   state,
+  onApply,
   onApplyUpload,
   onNotify,
 }: DapodikUploadModalProps) {
@@ -43,15 +45,23 @@ export function DapodikUploadModal({
 
   if (!open) return null;
 
+  const notify = (msg: string, type: 'success' | 'error' | 'info') => {
+    if (typeof onNotify === 'function') {
+      onNotify(msg, type);
+    }
+  };
+
+  const applyHandler = onApplyUpload || onApply;
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const parsed = await parseDapodikUploadFile(file, importType);
       setPreview(parsed);
-      onNotify(`File ${file.name} berhasil dibaca.`, 'info');
+      notify(`File ${file.name} berhasil dibaca.`, 'info');
     } catch (err: any) {
-      onNotify(err?.message || 'Gagal membaca file Dapodik.', 'error');
+      notify(err?.message || 'Gagal membaca file Dapodik.', 'error');
     } finally {
       e.target.value = '';
     }
@@ -59,7 +69,9 @@ export function DapodikUploadModal({
 
   const handleConfirmApply = () => {
     if (!preview) return;
-    onApplyUpload(preview, keepMutasi);
+    if (typeof applyHandler === 'function') {
+      applyHandler(preview, keepMutasi);
+    }
     setPreview(null);
     onClose();
   };
@@ -71,7 +83,7 @@ export function DapodikUploadModal({
           <div>
             <h3 className="font-bold text-base sm:text-lg flex items-center gap-2">
               <CloudUpload className="w-5 h-5 text-amber-400" />
-              <span>Upload & Impor File Dapodik</span>
+              <span>Upload &amp; Impor File Dapodik</span>
             </h3>
             <p className="text-xs text-slate-300 mt-0.5">
               Mendukung otomatis format unduhan Daftar PD Dapodik (.xlsx), PTK, dan Profil (.json)
@@ -104,8 +116,8 @@ export function DapodikUploadModal({
                 className="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-sky-600 outline-none"
               >
                 <option value="pd">Daftar Peserta Didik Dapodik (daftar_pd-*.xlsx)</option>
-                <option value="ptk">Data PTK / Guru & Tendik</option>
-                <option value="profil">Identitas & Profil Satuan Pendidikan</option>
+                <option value="ptk">Data PTK / Guru &amp; Tendik</option>
+                <option value="profil">Identitas &amp; Profil Satuan Pendidikan</option>
               </select>
             </div>
             <div className="flex flex-col justify-between">
@@ -115,14 +127,14 @@ export function DapodikUploadModal({
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => void downloadDapodikTemplate(importType, 'xlsx', state.identitas)}
+                  onClick={() => void downloadDapodikTemplate(importType, 'xlsx', state?.identitas)}
                   className="px-3.5 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" /> Template Excel
                 </button>
                 <button
                   type="button"
-                  onClick={() => void downloadDapodikTemplate(importType, 'json', state.identitas)}
+                  onClick={() => void downloadDapodikTemplate(importType, 'json', state?.identitas)}
                   className="px-3.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileCode className="w-3.5 h-3.5" /> Template JSON
@@ -161,7 +173,7 @@ export function DapodikUploadModal({
               onChange={(e) => setKeepMutasi(e.target.checked)}
               className="rounded text-sky-700 focus:ring-sky-600"
             />
-            <span>Pertahankan riwayat mutasi masuk & mutasi keluar yang sudah tercatat</span>
+            <span>Pertahankan riwayat mutasi masuk &amp; mutasi keluar yang sudah tercatat</span>
           </label>
 
           {preview && (
@@ -234,11 +246,13 @@ interface BackupRestoreModalProps {
   onClose: () => void;
   state: AppState;
   snapshots: AutoBackupSnapshot[];
-  onUpdateBackupConfig: (patch: Partial<AutoBackupConfig>) => void;
-  onDownloadBackupJson: () => void;
+  onUpdateBackupConfig?: (patch: Partial<AutoBackupConfig>) => void;
+  onUpdateAutoBackupConfig?: (patch: Partial<AutoBackupConfig>) => void;
+  onDownloadBackupJson?: () => void;
+  onDownloadJson?: () => void;
   onRestoreJson: (file: File) => void;
   onRestoreSnapshot: (id: string) => void;
-  onDeleteSnapshot: (id: string) => void;
+  onDeleteSnapshot?: (id: string) => void;
   onFactoryReset: () => void;
 }
 
@@ -248,7 +262,9 @@ export function BackupRestoreModal({
   state,
   snapshots,
   onUpdateBackupConfig,
+  onUpdateAutoBackupConfig,
   onDownloadBackupJson,
+  onDownloadJson,
   onRestoreJson,
   onRestoreSnapshot,
   onDeleteSnapshot,
@@ -258,7 +274,21 @@ export function BackupRestoreModal({
 
   if (!open) return null;
 
-  const cfg = state.autoBackupConfig;
+  const cfg: AutoBackupConfig = state.autoBackupConfig || {
+    enabled: true,
+    mode: 'snapshot',
+    trigger: 'on_change',
+  };
+
+  const updateConfig = (patch: Partial<AutoBackupConfig>) => {
+    const fn = onUpdateAutoBackupConfig || onUpdateBackupConfig;
+    if (typeof fn === 'function') fn(patch);
+  };
+
+  const downloadJson = () => {
+    const fn = onDownloadJson || onDownloadBackupJson;
+    if (typeof fn === 'function') fn();
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs overflow-y-auto p-4 sm:p-6 no-print">
@@ -267,7 +297,7 @@ export function BackupRestoreModal({
           <div>
             <h3 className="font-bold text-base sm:text-lg flex items-center gap-2">
               <Database className="w-5 h-5 text-sky-400" />
-              <span>Backup, Auto-Backup & Restore Database</span>
+              <span>Backup, Auto-Backup &amp; Restore Database</span>
             </h3>
             <p className="text-xs text-slate-300 mt-0.5">
               Cadangkan, pulihkan, atau atur snapshot otomatis ke file JSON
@@ -283,7 +313,6 @@ export function BackupRestoreModal({
         </div>
 
         <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-          {/* Auto-Backup Config */}
           <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -298,8 +327,8 @@ export function BackupRestoreModal({
               <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
                 <input
                   type="checkbox"
-                  checked={cfg.enabled}
-                  onChange={(e) => onUpdateBackupConfig({ enabled: e.target.checked })}
+                  checked={Boolean(cfg.enabled)}
+                  onChange={(e) => updateConfig({ enabled: e.target.checked })}
                   className="w-4 h-4 rounded text-emerald-700"
                 />
                 <span className="text-xs font-bold text-emerald-900">
@@ -314,9 +343,9 @@ export function BackupRestoreModal({
                   Mode Auto-Backup
                 </label>
                 <select
-                  value={cfg.mode}
+                  value={cfg.mode || 'snapshot'}
                   onChange={(e) =>
-                    onUpdateBackupConfig({
+                    updateConfig({
                       mode: e.target.value as AutoBackupConfig['mode'],
                     })
                   }
@@ -332,9 +361,9 @@ export function BackupRestoreModal({
                   Pemicu Otomatis
                 </label>
                 <select
-                  value={cfg.trigger}
+                  value={cfg.trigger || 'on_change'}
                   onChange={(e) =>
-                    onUpdateBackupConfig({
+                    updateConfig({
                       trigger: e.target.value as AutoBackupConfig['trigger'],
                     })
                   }
@@ -378,14 +407,16 @@ export function BackupRestoreModal({
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteSnapshot(snap.id)}
-                          title="Hapus snapshot"
-                          className="p-1.5 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {typeof onDeleteSnapshot === 'function' && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteSnapshot(snap.id)}
+                            title="Hapus snapshot"
+                            className="p-1.5 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))
@@ -394,19 +425,18 @@ export function BackupRestoreModal({
             </div>
           </div>
 
-          {/* Manual Backup */}
           <div className="p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h4 className="font-bold text-slate-900 text-sm">
                 1. Unduh Backup Database Lengkap (.json)
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
-                Terakhir dibackup: {state.meta.lastBackup || 'Belum pernah'}
+                Terakhir dibackup: {state.meta?.lastBackup || 'Belum pernah'}
               </p>
             </div>
             <button
               type="button"
-              onClick={onDownloadBackupJson}
+              onClick={downloadJson}
               className="px-4 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold shrink-0 inline-flex items-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4" />
@@ -414,7 +444,6 @@ export function BackupRestoreModal({
             </button>
           </div>
 
-          {/* Restore JSON */}
           <div className="p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h4 className="font-bold text-slate-900 text-sm">
@@ -440,7 +469,6 @@ export function BackupRestoreModal({
             </label>
           </div>
 
-          {/* Factory Reset */}
           <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h4 className="font-bold text-rose-900 text-sm">
