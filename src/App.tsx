@@ -520,90 +520,111 @@ export default function App() {
   }, [appState, triggerAutoBackupOnEvent]);
 
   const handleAddMutasiMasuk = (entry: MutasiMasukRecord) => {
-    setAppState((prev) => {
-      const next: AppState = {
-        ...prev,
-        meta: { ...prev.meta, lastUpdated: formatTimestampIndo() },
-        mutasiMasuk: [entry, ...prev.mutasiMasuk],
-      };
-      triggerAutoBackupOnEvent(`Mutasi Masuk: ${entry.nama}`, next);
-      return next;
-    });
+    const next: AppState = {
+      ...appState,
+      meta: { ...appState.meta, lastUpdated: formatTimestampIndo() },
+      mutasiMasuk: [entry, ...appState.mutasiMasuk],
+    };
+    setAppState(next);
     showToast(`Mutasi masuk ${entry.nama} (${entry.rombel}) berhasil dicatat.`, 'success');
+    try {
+      triggerAutoBackupOnEvent(`Mutasi Masuk: ${entry.nama}`, next);
+    } catch {
+      // ignore
+    }
   };
 
   const handleDeleteMutasiMasuk = (id: string) => {
-    setAppState((prev) => {
-      const target = prev.mutasiMasuk.find((m) => m.id === id);
-      const next: AppState = {
-        ...prev,
-        meta: { ...prev.meta, lastUpdated: formatTimestampIndo() },
-        mutasiMasuk: prev.mutasiMasuk.filter((m) => m.id !== id),
-      };
-      if (target) triggerAutoBackupOnEvent(`Hapus Mutasi Masuk: ${target.nama}`, next);
-      return next;
-    });
+    const target = appState.mutasiMasuk.find((m) => m.id === id);
+    const next: AppState = {
+      ...appState,
+      meta: { ...appState.meta, lastUpdated: formatTimestampIndo() },
+      mutasiMasuk: appState.mutasiMasuk.filter((m) => m.id !== id),
+    };
+    setAppState(next);
     showToast('Catatan mutasi masuk dihapus.', 'info');
+    if (target) {
+      try {
+        triggerAutoBackupOnEvent(`Hapus Mutasi Masuk: ${target.nama}`, next);
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const handleAddMutasiKeluar = (entry: MutasiKeluarRecord) => {
-    setAppState((prev) => {
-      const next: AppState = {
-        ...prev,
-        meta: { ...prev.meta, lastUpdated: formatTimestampIndo() },
-        mutasiKeluar: [entry, ...prev.mutasiKeluar],
-      };
-      triggerAutoBackupOnEvent(`Mutasi Keluar: ${entry.nama}`, next);
-      return next;
-    });
+    const next: AppState = {
+      ...appState,
+      meta: { ...appState.meta, lastUpdated: formatTimestampIndo() },
+      mutasiKeluar: [entry, ...appState.mutasiKeluar],
+    };
+    setAppState(next);
     showToast(`Mutasi keluar ${entry.nama} dari ${entry.rombel} berhasil dicatat.`, 'success');
+    try {
+      triggerAutoBackupOnEvent(`Mutasi Keluar: ${entry.nama}`, next);
+    } catch {
+      // ignore
+    }
   };
 
   const handleDeleteMutasiKeluar = (id: string) => {
-    setAppState((prev) => {
-      const target = prev.mutasiKeluar.find((k) => k.id === id);
-      const next: AppState = {
-        ...prev,
-        meta: { ...prev.meta, lastUpdated: formatTimestampIndo() },
-        mutasiKeluar: prev.mutasiKeluar.filter((k) => k.id !== id),
-      };
-      if (target) triggerAutoBackupOnEvent(`Batalkan Mutasi Keluar: ${target.nama}`, next);
-      return next;
-    });
+    const target = appState.mutasiKeluar.find((k) => k.id === id);
+    const next: AppState = {
+      ...appState,
+      meta: { ...appState.meta, lastUpdated: formatTimestampIndo() },
+      mutasiKeluar: appState.mutasiKeluar.filter((k) => k.id !== id),
+    };
+    setAppState(next);
     showToast('Status aktif siswa dipulihkan.', 'info');
+    if (target) {
+      try {
+        triggerAutoBackupOnEvent(`Batalkan Mutasi Keluar: ${target.nama}`, next);
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const handleManualSave = () => {
-    setAppState((prev) => {
-      const next = {
-        ...prev,
-        meta: { ...prev.meta, lastUpdated: formatTimestampIndo() },
-      };
-      triggerAutoBackupOnEvent('Simpan Manual', next, true);
-      return next;
-    });
+    const next: AppState = {
+      ...appState,
+      meta: { ...appState.meta, lastUpdated: formatTimestampIndo() },
+    };
+    setAppState(next);
     showToast('Seluruh perubahan data berhasil disimpan.', 'success');
+    try {
+      triggerAutoBackupOnEvent('Simpan Manual', next, true);
+    } catch {
+      // ignore
+    }
   };
 
   const handleApplyUpload = (parsed: ParsedDapodikUpload, keepMutasi: boolean) => {
-    setAppState((prev) => {
+    try {
       const next: AppState = {
-        ...prev,
+        ...appState,
         meta: {
-          ...prev.meta,
+          ...appState.meta,
           lastUpdated: formatTimestampIndo(),
           sourceText: `Upload Dapodik (${parsed.fileName})`,
         },
-        masterStudents: parsed.students ? parsed.students : prev.masterStudents,
-        ptk: parsed.ptk ? parsed.ptk : prev.ptk,
-        identitas: parsed.identitas ? { ...prev.identitas, ...parsed.identitas } : prev.identitas,
-        mutasiMasuk: keepMutasi ? prev.mutasiMasuk : [],
-        mutasiKeluar: keepMutasi ? prev.mutasiKeluar : [],
+        masterStudents: Array.isArray(parsed.students) ? parsed.students : appState.masterStudents,
+        ptk: Array.isArray(parsed.ptk) ? parsed.ptk : appState.ptk,
+        identitas: parsed.identitas ? { ...appState.identitas, ...parsed.identitas } : appState.identitas,
+        mutasiMasuk: keepMutasi ? appState.mutasiMasuk : [],
+        mutasiKeluar: keepMutasi ? appState.mutasiKeluar : [],
       };
-      triggerAutoBackupOnEvent(`Upload File Dapodik (${parsed.type})`, next);
-      return next;
-    });
-    showToast(`Data ${parsed.fileName} berhasil diterapkan.`, 'success');
+      setAppState(next);
+      setDapodikUploadOpen(false);
+      showToast(`Data ${parsed.fileName} berhasil diterapkan.`, 'success');
+      try {
+        triggerAutoBackupOnEvent(`Upload File Dapodik (${parsed.type || 'xlsx'})`, next);
+      } catch {
+        // ignore
+      }
+    } catch (err: any) {
+      showToast(`Gagal menerapkan data: ${err?.message || 'Terjadi kesalahan'}`, 'error');
+    }
   };
 
   const handleDownloadBackupJson = () => {
@@ -676,6 +697,11 @@ export default function App() {
     });
     setBackupModalOpen(false);
     showToast(`Database dipulihkan ke snapshot ${snap.timestamp}.`, 'success');
+  };
+
+  const handleDeleteSnapshot = (id: string) => {
+    setSnapshots((prev) => prev.filter((s) => s.id !== id));
+    showToast('Snapshot otomatis dihapus.', 'info');
   };
 
   const handleFactoryReset = () => {
@@ -1001,7 +1027,6 @@ export default function App() {
         </div>
       </div>
 
-      {/* Area cetak khusus */}
       <div className="hidden print:block">
         <PrintableReportContent state={appState} aggregation={aggregation} />
       </div>
@@ -1017,7 +1042,10 @@ export default function App() {
       <DapodikUploadModal
         open={dapodikUploadOpen}
         onClose={() => setDapodikUploadOpen(false)}
+        state={appState}
+        onApplyUpload={handleApplyUpload}
         onApply={handleApplyUpload}
+        onNotify={showToast}
       />
 
       <BackupRestoreModal
@@ -1026,8 +1054,10 @@ export default function App() {
         state={appState}
         snapshots={snapshots}
         onDownloadJson={handleDownloadBackupJson}
+        onDownloadBackupJson={handleDownloadBackupJson}
         onRestoreJson={handleRestoreJson}
         onRestoreSnapshot={handleRestoreSnapshot}
+        onDeleteSnapshot={handleDeleteSnapshot}
         onFactoryReset={handleFactoryReset}
         onUpdateAutoBackupConfig={(patch) =>
           setAppState((prev) => ({
@@ -1037,7 +1067,6 @@ export default function App() {
         }
       />
 
-      {/* Toast notifikasi */}
       <div className="fixed bottom-4 right-4 z-[60] space-y-2 no-print">
         {toasts.map((t) => (
           <div
